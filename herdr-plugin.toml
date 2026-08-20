@@ -11,10 +11,12 @@
 # declared here.
 #
 # The composer needs a pane for a different reason: a herdr action's command runs under
-# the server with no tty, so $EDITOR cannot run there at all.
+# the server with no tty, so $EDITOR cannot run there at all. It is a popup rather than a
+# split — a modal that takes no room in the layout and is gone when you are done, which
+# is the right weight for writing two sentences.
 id = "herdr-x"
 name = "herdr-x"
-version = "0.2.2"
+version = "0.3.0"
 description = "Browse x.com in a terminal split, and draft posts in $EDITOR to send yourself."
 min_herdr_version = "0.8.0"
 platforms = ["linux", "macos"]
@@ -48,7 +50,9 @@ command = [
 [[panes]]
 id = "composer"
 title = "xpost"
-placement = "split"
+placement = "popup"
+width = "70%"
+height = "50%"
 command = [
   "bash",
   "-c",
@@ -86,13 +90,13 @@ command = ["bash", "scripts/open-login.sh"]
 [[actions]]
 id = "compose"
 title = "Compose x.com post"
-description = "Draft a post in $EDITOR, then open x.com's composer pre-filled with it."
+description = "Draft a post in a $EDITOR popup, then open x.com's composer pre-filled with it."
 contexts = ["global"]
 command = ["bash", "scripts/open-compose.sh"]
 
 [[actions]]
 id = "compose-tab"
 title = "Compose x.com post (tab)"
-description = "Draft a post in $EDITOR from a tab instead of a split."
+description = "Draft a post in $EDITOR from a full tab instead of a popup."
 contexts = ["global"]
 command = ["bash", "scripts/open-compose-tab.sh"]

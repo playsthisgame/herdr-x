@@ -87,8 +87,8 @@ afterward.
 | `herdr-x.browse` | x.com in a split beside your work — **the default** |
 | `herdr-x.browse-tab` | x.com full width in its own tab |
 | `herdr-x.login` | x.com's sign-in flow, full width |
-| `herdr-x.compose` | Draft a post in `$EDITOR`, then open the composer pre-filled |
-| `herdr-x.compose-tab` | The same, from a tab instead of a split |
+| `herdr-x.compose` | Draft a post in an `$EDITOR` **popup**, then open the composer pre-filled |
+| `herdr-x.compose-tab` | The same, from a full tab instead of a popup |
 
 Fire one without a keybinding:
 
@@ -98,6 +98,19 @@ herdr plugin action invoke browse --plugin herdr-x
 
 The composer opens in the directory of the pane you were focused on, so your editor's
 project-local config applies.
+
+### What composing feels like
+
+`compose` opens your editor in a popup over the current layout — no pane, no resized
+split, and it is gone the moment you quit. Write, `:wq`, done.
+
+Where the post goes next depends on what is already on screen. If a browser is running
+in this herdr tab, the composer opens as **a new tab inside it** — no second pane and no
+layout change. Only when there is no browser here does it open one.
+
+The draft is copied to your clipboard on every post, before anything opens. If the
+composer ever fails to pre-fill, the text is one paste away rather than lost with the
+popup.
 
 ## From a shell
 
@@ -175,16 +188,20 @@ echoes it, so every launch leaves `open https://x.com/home --split-dir=right
 shell.
 
 The composer needs a pane for a different reason: a herdr action's command runs under
-the herdr server with no tty, so `$EDITOR` cannot run there at all:
+the herdr server with no tty, so `$EDITOR` cannot run there at all. It gets a popup,
+which costs nothing in the layout:
 
 ```
-compose  →  herdr opens a pane  →  $EDITOR on a temp file
-                                        ↓
-                      https://x.com/intent/post?text=<url-encoded draft>
-                                        ↓
-                        terminal-browser open <url> --split right
-                                        ↓
-                               you read it and click Post
+compose  →  herdr opens a popup  →  $EDITOR on a temp file
+                                         ↓
+                              draft → clipboard
+                                         ↓
+                    https://x.com/intent/post?text=<url-encoded draft>
+                                         ↓
+              a browser is in this tab?  →  yes: new tab inside it
+                                         →  no:  open one in a split
+                                         ↓
+                                you read it and click Post
 ```
 
 One browser entrypoint serves all three placements — split, tab, and the full-width

@@ -265,6 +265,58 @@ tb_open() {
   exec "$tb" "${args[@]}"
 }
 
+# copy_to_clipboard — put stdin on the system clipboard. Best effort: returns non-zero
+# when the platform has no clipboard tool, and the caller carries on regardless.
+#
+# The draft is copied on every post so that nothing you wrote is ever trapped in a pane
+# that has already closed — if the composer does not pre-fill for any reason, the text is
+# one paste away.
+copy_to_clipboard() {
+  if command -v pbcopy >/dev/null 2>&1; then
+    pbcopy
+  elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
+    wl-copy
+  elif command -v xclip >/dev/null 2>&1; then
+    xclip -selection clipboard
+  elif command -v xsel >/dev/null 2>&1; then
+    xsel --clipboard --input
+  else
+    cat >/dev/null
+    return 1
+  fi
+}
+
+# True when terminal-browser already has a browser running in this herdr tab.
+#
+# `ls` without --all is already scoped to the current tab, so a non-empty list is the
+# answer. Checked with grep rather than jq because this runs on the posting path, where
+# jq is optional.
+browser_in_current_tab() {
+  local tb out
+  tb="$(resolve_terminal_browser)"
+  [ -n "$tb" ] || return 1
+  out=$("$tb" ls --json 2>/dev/null) || return 1
+  printf '%s' "$out" | grep -q '"key"'
+}
+
+# tb_send_or_open <url> — show a URL without necessarily opening a pane.
+#
+# If you are already looking at x.com in this tab, the composer opens as a new tab inside
+# that browser: no second pane, no layout change. Otherwise this falls back to opening a
+# browser the usual way.
+tb_send_or_open() {
+  local url="$1" tb
+
+  tb="$(require_terminal_browser)" || exit $?
+
+  if browser_in_current_tab; then
+    # new-tab prints the browser record on success; its errors go to stderr.
+    exec "$tb" new-tab "$url" >/dev/null
+  fi
+
+  tb_open "$url" split
+}
+
 # Print the directory a plugin pane should open in, or nothing (in which case the
 # caller omits --cwd and lets herdr choose).
 #

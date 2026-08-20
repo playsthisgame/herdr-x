@@ -22,8 +22,9 @@ Usage:
   xpost <text>...          use the arguments as the post text
   <command> | xpost        use piped stdin as the post text
 
-Opens https://x.com/intent/post pre-filled with the text, in a terminal-browser
-split to the right. You still click Post yourself.
+Opens https://x.com/intent/post pre-filled with the text — as a new tab in the
+browser already open in this herdr tab, or in a new split if there is none. The
+draft is copied to the clipboard either way. You still click Post yourself.
 
 Options:
   -h, --help   show this message
@@ -79,6 +80,10 @@ if [ -z "${text//[[:space:]]/}" ]; then
   exit 1
 fi
 
+# Copy before opening anything: whatever happens next, the draft is on the clipboard and
+# a paste away.
+printf '%s' "$text" | copy_to_clipboard || true
+
 encoded=$(printf '%s' "$text" | url_encode)
 
-tb_open "https://x.com/intent/post?text=$encoded" split
+tb_send_or_open "https://x.com/intent/post?text=$encoded"
