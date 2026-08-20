@@ -1,17 +1,18 @@
 # herdr-plugin.toml — manifest for herdr-x.
 #
-# Compose an x.com post in $EDITOR inside a herdr pane, then hand the text to
-# terminal-browser, which opens x.com's composer pre-filled in a split beside it.
-# A human reads it over and clicks Post. Nothing here posts anything: there is no
-# DOM automation and no API call, only x.com's public intent URL.
+# Read x.com in a terminal-browser pane beside your work, and — when you want to — draft
+# a post in $EDITOR and hand it to x.com's composer. Nothing here posts anything: there
+# is no DOM automation and no API call, only public URLs and a human clicking Post.
 #
-# The pane exists because the composer needs a terminal: a herdr action's command is
-# run by the herdr server with no tty, so $EDITOR cannot run there. The action opens
-# the pane; the pane runs the editor.
+# Browsing is the primary action and needs no herdr pane: terminal-browser does its own
+# splitting, so the action runs it directly. The composer is the one that needs a pane,
+# because a herdr action's command runs under the server with no tty and $EDITOR cannot
+# run there. The browser tab entrypoint exists for the full-width cases (signing in,
+# reading), where a narrow split collapses x.com into its mobile layout.
 id = "herdr-x"
 name = "herdr-x"
-version = "0.1.0"
-description = "Draft an x.com post in $EDITOR, review it in a terminal-browser split, and send it yourself."
+version = "0.2.0"
+description = "Browse x.com in a terminal split, and draft posts in $EDITOR to send yourself."
 min_herdr_version = "0.8.0"
 platforms = ["linux", "macos"]
 
@@ -23,10 +24,24 @@ platforms = ["linux", "macos"]
 [[build]]
 command = ["bash", "scripts/check-deps.sh"]
 
-# The composer pane. The command is reached through "$HERDR_PLUGIN_ROOT" rather than a
-# relative path: herdr resolves a relative pane command against the pane's cwd, and the
-# launchers below set that cwd to the user's project so the editor opens where they are
-# working. HERDR_PLUGIN_ROOT is exported into the pane environment (herdr 0.8.0).
+# The browser tab. Renders terminal-browser into the pane herdr hands it rather than
+# splitting again; the launcher passes the destination in HERDR_X_URL.
+#
+# Both pane commands are reached through "$HERDR_PLUGIN_ROOT" rather than a relative
+# path: herdr resolves a relative pane command against the pane's cwd, and the launchers
+# set that cwd to the user's project. HERDR_PLUGIN_ROOT is exported into the pane
+# environment (herdr 0.8.0).
+[[panes]]
+id = "browser"
+title = "x.com"
+placement = "tab"
+command = [
+  "bash",
+  "-c",
+  'exec bash "${HERDR_PLUGIN_ROOT:?herdr-x: HERDR_PLUGIN_ROOT is unset}/scripts/browse-pane.sh"',
+]
+
+# The composer pane: a tty for $EDITOR, which is the one thing an action cannot provide.
 [[panes]]
 id = "composer"
 title = "xpost"
@@ -38,18 +53,43 @@ command = [
 ]
 
 # The actions a keybinding fires. Bind them in ~/.config/herdr/config.toml as
-# `herdr-x.compose` and `herdr-x.compose-tab` — see the README. The ids are part of the
-# plugin's public surface: renaming one breaks every user's config.
+# `herdr-x.browse` and friends — see the README. The ids are part of the plugin's public
+# surface: renaming one breaks every user's config.
+
+# The default. One key, x.com beside your work.
+[[actions]]
+id = "browse"
+title = "Browse x.com"
+description = "Open x.com in a terminal-browser split beside the current work."
+contexts = ["global"]
+command = ["bash", "scripts/open-browse.sh"]
+
+[[actions]]
+id = "browse-tab"
+title = "Browse x.com (tab)"
+description = "Open x.com full width in its own tab."
+contexts = ["global"]
+command = ["bash", "scripts/open-browse-tab.sh"]
+
+# Signing in is a real step on every new machine — terminal-browser keeps its own
+# session and inherits no cookies from Chrome or Safari.
+[[actions]]
+id = "login"
+title = "Sign in to x.com"
+description = "Open x.com's sign-in flow full width in its own tab."
+contexts = ["global"]
+command = ["bash", "scripts/open-login.sh"]
+
 [[actions]]
 id = "compose"
 title = "Compose x.com post"
-description = "Open the post composer in a split pane beside the current work."
+description = "Draft a post in $EDITOR, then open x.com's composer pre-filled with it."
 contexts = ["global"]
 command = ["bash", "scripts/open-compose.sh"]
 
 [[actions]]
 id = "compose-tab"
 title = "Compose x.com post (tab)"
-description = "Open the post composer in its own tab."
+description = "Draft a post in $EDITOR from a tab instead of a split."
 contexts = ["global"]
 command = ["bash", "scripts/open-compose-tab.sh"]

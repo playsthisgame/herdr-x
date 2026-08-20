@@ -7,6 +7,8 @@
 #
 # This never posts. It builds x.com's public intent URL and hands it to
 # terminal-browser; the composer opens with the text in it and a human clicks Post.
+#
+# `x` is the front door for reading; this is the one for writing. `x post` reaches here.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
@@ -38,24 +40,9 @@ case "${1:-}" in
     ;;
 esac
 
-tb="$(resolve_terminal_browser)"
-if [ -z "$tb" ]; then
-  cat >&2 <<'EOF'
-xpost: could not find the `terminal-browser` binary.
-
-herdr-x opens terminal-browser; it does not bundle it. Install it with:
-
-  curl -fsSl https://terminal-browser.sh/install | bash
-
-Already installed? A herdr pane inherits the PATH of the shell that started herdr's
-server, not your interactive shell, so an install under a directory your profile adds
-to PATH can be invisible here. Point at it directly instead:
-
-  editor ~/.config/herdr/plugins/config/herdr-x/config.toml
-  terminal_browser_path = "/path/to/terminal-browser"
-EOF
-  exit 127
-fi
+# Check for the browser before the editor opens: finding out it is missing after you
+# have written the post is a bad way to find out.
+require_terminal_browser >/dev/null || exit $?
 
 # One temp directory rather than a bare temp file, so the draft has a real filename:
 # post.md gives the editor a filetype to work with, and gives the user something
@@ -93,18 +80,5 @@ if [ -z "${text//[[:space:]]/}" ]; then
 fi
 
 encoded=$(printf '%s' "$text" | url_encode)
-url="https://x.com/intent/post?text=$encoded"
 
-args=(open "$url")
-
-# Which way the browser splits off the composer pane. terminal-browser handles the
-# placement itself; herdr is not involved in this split.
-split="$(cfg_get split)"
-args+=(--split "${split:-right}")
-
-# terminal-browser partitions cookies and localStorage per session key. Set this to run
-# the composer against an alt account without logging the main one out.
-session="$(cfg_get session)"
-[ -n "$session" ] && args+=("--terminal-browser-session=$session")
-
-exec "$tb" "${args[@]}"
+tb_open "https://x.com/intent/post?text=$encoded" split

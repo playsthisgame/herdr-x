@@ -42,6 +42,6 @@ readable rather than fully percent-encoded.
 EOF
 fi
 
-[ "$missing" -eq 0 ] && printf 'herdr-x: ready. Bind `herdr-x.compose` to a key — see the README.\n'
+[ "$missing" -eq 0 ] && printf 'herdr-x: ready. Bind `herdr-x.browse` to a key — see the README.\n'
 
 exit 0

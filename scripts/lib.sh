@@ -1,11 +1,11 @@
 # Shared helpers for herdr-x. Sourced, not executed.
 #
-# Used by both bin/xpost (which a user can run straight from a shell) and the herdr
-# action launchers, so nothing in here may assume it is running under herdr.
+# Used by bin/x and bin/xpost (which a user can run straight from a shell) as well as by
+# the herdr action launchers, so nothing in here may assume it is running under herdr.
 
 # Directory holding this plugin's user config. herdr exports HERDR_PLUGIN_CONFIG_DIR
 # into plugin processes; outside herdr we fall back to the path herdr would have used,
-# so `xpost` from a plain shell reads the same settings as the pane.
+# so `x` from a plain shell reads the same settings as the pane.
 herdr_x_config_dir() {
   printf '%s' "${HERDR_PLUGIN_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr/plugins/config/herdr-x}"
 }
@@ -57,10 +57,10 @@ resolve_terminal_browser() {
   done
 }
 
-# Print the editor command to open the draft in, as a shell word list ("code -w" and
-# friends are valid). Order: explicit config, $VISUAL, $EDITOR, then whatever is
-# actually installed. A pane started by the herdr server often has neither VISUAL nor
-# EDITOR set, which is why the config key and the final search exist.
+# Print the editor to compose in, as a shell word list ("code -w" and friends are
+# valid). Order: explicit config, $VISUAL, $EDITOR, then whatever is installed. A pane
+# started by the herdr server often has neither VISUAL nor EDITOR set, which is why the
+# config key and the final search exist.
 resolve_editor() {
   local candidate
 
@@ -98,7 +98,118 @@ url_encode() {
   fi
 }
 
-# Print the directory the composer pane should open in, or nothing (in which case the
+# The page browsing starts on. x.com/home is the timeline when signed in and the
+# sign-in page when not, which is exactly the behaviour you want from both states.
+x_home_url() {
+  local home
+  home="$(cfg_get home)"
+  printf '%s' "${home:-https://x.com/home}"
+}
+
+# x_target_url <arg>... — turn command-line arguments into an x.com URL.
+#
+#   (nothing)        the configured home
+#   https://…        used as given
+#   @jack | jack     a profile — x.com's own section names (home, explore,
+#                    notifications, messages, bookmarks) fall out of this for free,
+#                    since they are paths on the same domain
+#   /i/flow/login    any explicit path
+#   two or more words, or anything that cannot be a handle, becomes a search
+x_target_url() {
+  local target="$*"
+
+  if [ -z "$target" ]; then
+    x_home_url
+    return 0
+  fi
+
+  case "$target" in
+    http://* | https://*)
+      printf '%s' "$target"
+      return 0
+      ;;
+    /*)
+      printf 'https://x.com%s' "$target"
+      return 0
+      ;;
+    @*)
+      printf 'https://x.com/%s' "${target#@}"
+      return 0
+      ;;
+  esac
+
+  # An X handle is 1-15 characters of letters, digits and underscore. Anything else the
+  # user typed was meant as words, not a destination.
+  if [ $# -eq 1 ] && printf '%s' "$target" | grep -qE '^[A-Za-z0-9_]{1,15}$'; then
+    printf 'https://x.com/%s' "$target"
+    return 0
+  fi
+
+  x_search_url "$target"
+}
+
+# x_search_url <words>… — x.com's search results for a query.
+x_search_url() {
+  local encoded
+  encoded=$(printf '%s' "$*" | url_encode)
+  printf 'https://x.com/search?q=%s&src=typed_query' "$encoded"
+}
+
+# Print the install instructions for a missing terminal-browser and exit non-zero.
+# Shared so the composer pane and the browser say the same thing.
+require_terminal_browser() {
+  local tb
+  tb="$(resolve_terminal_browser)"
+  if [ -n "$tb" ]; then
+    printf '%s' "$tb"
+    return 0
+  fi
+
+  cat >&2 <<EOF
+herdr-x: could not find the \`terminal-browser\` binary.
+
+This plugin opens terminal-browser; it does not bundle it. Install it with:
+
+  curl -fsSl https://terminal-browser.sh/install | bash
+
+Already installed? A herdr pane inherits the PATH of the shell that started herdr's
+server, not your interactive shell, so an install under a directory your profile adds
+to PATH can be invisible here. Point at it directly instead:
+
+  echo 'terminal_browser_path = "'"\$(command -v terminal-browser || echo /path/to/terminal-browser)"'"' \\
+    >> "$(herdr_x_config_dir)/config.toml"
+EOF
+  return 127
+}
+
+# tb_open <url> <placement> — hand a URL to terminal-browser and replace this process.
+#
+# placement is "split" (a new pane beside the caller, the usual case) or "here" (render
+# in the pane we are already running in, which is how the tab entrypoint fills its tab).
+tb_open() {
+  local url="$1" placement="${2:-split}" tb split session
+  local args=()
+
+  tb="$(require_terminal_browser)" || exit $?
+
+  args=(open "$url")
+
+  if [ "$placement" = "split" ]; then
+    # terminal-browser performs this split itself; herdr is not involved.
+    split="$(cfg_get split)"
+    args+=(--split "${split:-right}")
+  fi
+
+  # terminal-browser partitions cookies and localStorage per session key. Set this to
+  # browse or post as an alt account without logging the main one out. Whatever key you
+  # use, log in under it — a session logged in under a different key does not count.
+  session="$(cfg_get session)"
+  [ -n "$session" ] && args+=("--terminal-browser-session=$session")
+
+  exec "$tb" "${args[@]}"
+}
+
+# Print the directory a plugin pane should open in, or nothing (in which case the
 # caller omits --cwd and lets herdr choose).
 #
 # `herdr plugin pane open` defaults a pane's cwd to the PLUGIN ROOT, not the workspace

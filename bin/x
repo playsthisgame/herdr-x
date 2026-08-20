@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# x — browse x.com in a terminal-browser pane.
+#
+#   x                    the timeline (or the sign-in page, when signed out)
+#   x @jack              a profile
+#   x notifications      any x.com section, by name
+#   x claude code plugin a search
+#   x -s claude          force a search for something that looks like a handle
+#   x --login            x.com's sign-in flow
+#   x post "hello"       hand off to xpost and draft a post instead
+#
+# Reading and posting are both manual: this opens pages, and you drive them.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+# shellcheck source=../scripts/lib.sh
+source "$here/../scripts/lib.sh"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  x                      open x.com (timeline, or sign-in when signed out)
+  x @handle              open a profile
+  x <section>            open a section by name: explore, notifications, messages…
+  x <words>...           search x.com
+  x <url>                open a URL directly
+  x post [text]          draft a post instead (see `xpost --help`)
+
+Options:
+  -s, --search <words>   search, even for a single word that looks like a handle
+      --login            open the sign-in flow (full width, since the cramped
+                         signed-out layout is what hides the sign-in link)
+      --here             render in this pane instead of splitting a new one
+      --split            split a new pane, even for --login
+  -h, --help             show this message
+
+Opens in a terminal-browser split to the right by default; `split` and `session` in
+config.toml change that.
+EOF
+}
+
+placement=split
+placement_set=0
+mode=browse
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --here)
+      # Used by the tab entrypoint, where herdr has already made the pane and splitting
+      # again would leave a stray half-width one.
+      placement=here
+      placement_set=1
+      shift
+      ;;
+    --split)
+      placement=split
+      placement_set=1
+      shift
+      ;;
+    --login)
+      mode=login
+      shift
+      ;;
+    -s | --search)
+      mode=search
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      printf 'x: unknown option %s\n\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+# `x post …` is the same script the composer pane runs; this is just a front door for
+# people who would rather type one command name than two.
+if [ "${1:-}" = "post" ]; then
+  shift
+  exec "$here/xpost" "$@"
+fi
+
+case "$mode" in
+  login)
+    # The sign-in flow specifically, rather than x.com/home, for the case where the
+    # signed-out landing page is not offering it.
+    url="https://x.com/i/flow/login"
+    # Full width unless asked otherwise: x.com's layout is responsive, and a narrow
+    # split is what collapses the signed-out page into the signup wall in the first
+    # place. Logging in is also a one-time thing, so nothing is lost by taking the pane.
+    [ "$placement_set" -eq 0 ] && placement=here
+    ;;
+  search)
+    if [ $# -eq 0 ]; then
+      echo "x: --search needs something to search for" >&2
+      exit 2
+    fi
+    url="$(x_search_url "$@")"
+    ;;
+  *)
+    url="$(x_target_url "$@")"
+    ;;
+esac
+
+tb_open "$url" "$placement"
