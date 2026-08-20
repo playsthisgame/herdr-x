@@ -10,8 +10,9 @@
 .idea/
 .vscode/
 
-# Claude Code — local, per-machine settings
+# Claude Code — local, per-machine settings and agent worktrees
 .claude/settings.local.json
+.claude/worktrees/
 
 # Scratch / temp
 *.log
