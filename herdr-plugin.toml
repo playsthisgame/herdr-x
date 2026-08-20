@@ -1,0 +1,55 @@
+# herdr-plugin.toml — manifest for herdr-x.
+#
+# Compose an x.com post in $EDITOR inside a herdr pane, then hand the text to
+# terminal-browser, which opens x.com's composer pre-filled in a split beside it.
+# A human reads it over and clicks Post. Nothing here posts anything: there is no
+# DOM automation and no API call, only x.com's public intent URL.
+#
+# The pane exists because the composer needs a terminal: a herdr action's command is
+# run by the herdr server with no tty, so $EDITOR cannot run there. The action opens
+# the pane; the pane runs the editor.
+id = "herdr-x"
+name = "herdr-x"
+version = "0.1.0"
+description = "Draft an x.com post in $EDITOR, review it in a terminal-browser split, and send it yourself."
+min_herdr_version = "0.8.0"
+platforms = ["linux", "macos"]
+
+# Install-time check, not an install. Reports whether terminal-browser and jq are
+# present so a missing dependency surfaces when the plugin is added rather than at the
+# first keypress. It always exits 0 — installing the plugin before its dependencies is
+# a reasonable order to do things in, and a herdr plugin should not silently curl|bash
+# software onto someone's machine as a side effect of being installed.
+[[build]]
+command = ["bash", "scripts/check-deps.sh"]
+
+# The composer pane. The command is reached through "$HERDR_PLUGIN_ROOT" rather than a
+# relative path: herdr resolves a relative pane command against the pane's cwd, and the
+# launchers below set that cwd to the user's project so the editor opens where they are
+# working. HERDR_PLUGIN_ROOT is exported into the pane environment (herdr 0.8.0).
+[[panes]]
+id = "composer"
+title = "xpost"
+placement = "split"
+command = [
+  "bash",
+  "-c",
+  'exec bash "${HERDR_PLUGIN_ROOT:?herdr-x: HERDR_PLUGIN_ROOT is unset}/scripts/compose-pane.sh"',
+]
+
+# The actions a keybinding fires. Bind them in ~/.config/herdr/config.toml as
+# `herdr-x.compose` and `herdr-x.compose-tab` — see the README. The ids are part of the
+# plugin's public surface: renaming one breaks every user's config.
+[[actions]]
+id = "compose"
+title = "Compose x.com post"
+description = "Open the post composer in a split pane beside the current work."
+contexts = ["global"]
+command = ["bash", "scripts/open-compose.sh"]
+
+[[actions]]
+id = "compose-tab"
+title = "Compose x.com post (tab)"
+description = "Open the post composer in its own tab."
+contexts = ["global"]
+command = ["bash", "scripts/open-compose-tab.sh"]

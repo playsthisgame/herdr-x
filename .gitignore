@@ -18,3 +18,18 @@
 *.tmp
 tmp/
 scratch/
+
+# Local plugin config — may name private paths or an alt-account session key
+config.toml
+
+# Secrets — nothing here needs credentials; this is a guard, not a convention
+.env
+.env.*
+*.pem
+*.key
+secrets.*
+.netrc
+
+# Drafts
+post.md
+xpost.*/
