@@ -159,14 +159,23 @@ carry over.
 
 ## How it works
 
-Browsing needs no herdr pane at all; terminal-browser does its own splitting:
+herdr opens the pane and spawns the browser into it directly:
 
 ```
-browse  →  terminal-browser open https://x.com/home --split right
+browse  →  herdr plugin pane open --entrypoint browser --placement split
+                                        ↓
+                       terminal-browser renders into that pane
 ```
 
-Posting does, because a herdr action's command runs under the herdr server with no tty,
-and `$EDITOR` cannot run there:
+Letting terminal-browser do its own splitting also works, and is the fallback when herdr
+cannot serve the request — but its herdr adapter splits the pane and then calls
+`herdr pane run`, which *types* the launch command into the new pane's shell. The shell
+echoes it, so every launch leaves `open https://x.com/home --split-dir=right
+--parent-tty=/dev/ttys000` sitting on screen. Spawning the pane ourselves skips the
+shell.
+
+The composer needs a pane for a different reason: a herdr action's command runs under
+the herdr server with no tty, so `$EDITOR` cannot run there at all:
 
 ```
 compose  →  herdr opens a pane  →  $EDITOR on a temp file
@@ -178,8 +187,9 @@ compose  →  herdr opens a pane  →  $EDITOR on a temp file
                                you read it and click Post
 ```
 
-The tab entrypoint (`browse-tab`, `login`) takes the pane herdr gives it instead of
-splitting again, which is what makes those full width.
+One browser entrypoint serves all three placements — split, tab, and the full-width
+sign-in flow — because `pane open --placement` overrides what the manifest declares. It
+always renders into the pane herdr hands it rather than splitting again.
 
 The draft lives in a temp directory that is removed when `xpost` exits, whichever way it
 exits.

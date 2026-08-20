@@ -182,7 +182,46 @@ EOF
   return 127
 }
 
-# tb_open <url> <placement> — hand a URL to terminal-browser and replace this process.
+# herdr_pane_open <url> <direction> — open the browser in a herdr-spawned split.
+#
+# Why this exists instead of just letting terminal-browser split: its herdr adapter
+# splits the pane and then calls `herdr pane run`, which TYPES the command into the new
+# pane's interactive shell. The shell echoes what it was sent, so every launch leaves
+#
+#   open https://x.com/home --split-dir=right --parent-tty=/dev/ttys000
+#
+# sitting in the pane. Asking herdr to spawn the pane with the browser as its command
+# skips the shell entirely, and nothing is echoed.
+#
+# Returns non-zero without doing anything when herdr cannot serve the request — not
+# running under herdr, no herdr binary, or this plugin not registered with it — so the
+# caller can fall back to terminal-browser's own splitter.
+herdr_pane_open() {
+  local url="$1" direction="$2" bin
+  local args=()
+
+  bin="${HERDR_BIN_PATH:-}"
+  [ -n "$bin" ] || bin=$(command -v herdr 2>/dev/null) || return 1
+
+  args=(
+    plugin pane open
+    --plugin herdr-x
+    --entrypoint browser
+    --placement split
+    --direction "$direction"
+    --focus
+    --env "HERDR_X_URL=$url"
+  )
+
+  # Split the pane the caller is sitting in when we know it; otherwise let herdr use
+  # whatever it has focused (which is the right answer for an action launcher, where
+  # this variable is not set because the command runs under the server).
+  [ -n "${HERDR_PANE_ID:-}" ] && args+=(--target-pane "$HERDR_PANE_ID")
+
+  "$bin" "${args[@]}" >/dev/null 2>&1
+}
+
+# tb_open <url> <placement> — open a URL in terminal-browser and replace this process.
 #
 # placement is "split" (a new pane beside the caller, the usual case) or "here" (render
 # in the pane we are already running in, which is how the tab entrypoint fills its tab).
@@ -207,10 +246,16 @@ tb_open() {
   [ -n "$session" ] && args+=("--terminal-browser-session=$session")
 
   if [ "$placement" = "split" ]; then
-    # terminal-browser's split path ends by printing the new browser's instance record
-    # as JSON — including the argv it spawned — which lands in whichever pane you
-    # launched from and is of no use to anyone here. Its errors go to stderr through a
-    # separate path, so dropping stdout loses nothing.
+    # Preferred: let herdr spawn the pane, which keeps the launch command out of a
+    # shell and so out of the pane. Falls through to terminal-browser's own splitter
+    # when herdr cannot do it.
+    if herdr_pane_open "$url" "${split:-right}"; then
+      exit 0
+    fi
+
+    # terminal-browser's split path also ends by printing the new browser's instance
+    # record as JSON to stdout. Its errors go to stderr through a separate path, so
+    # dropping stdout loses nothing.
     #
     # This redirect is ONLY safe for a split. On the "here" path stdout is the kitty
     # graphics channel the browser renders through, and silencing it renders nothing.
