@@ -206,6 +206,17 @@ tb_open() {
   session="$(cfg_get session)"
   [ -n "$session" ] && args+=("--terminal-browser-session=$session")
 
+  if [ "$placement" = "split" ]; then
+    # terminal-browser's split path ends by printing the new browser's instance record
+    # as JSON — including the argv it spawned — which lands in whichever pane you
+    # launched from and is of no use to anyone here. Its errors go to stderr through a
+    # separate path, so dropping stdout loses nothing.
+    #
+    # This redirect is ONLY safe for a split. On the "here" path stdout is the kitty
+    # graphics channel the browser renders through, and silencing it renders nothing.
+    exec "$tb" "${args[@]}" >/dev/null
+  fi
+
   exec "$tb" "${args[@]}"
 }
 

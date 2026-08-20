@@ -11,7 +11,7 @@
 # reading), where a narrow split collapses x.com into its mobile layout.
 id = "herdr-x"
 name = "herdr-x"
-version = "0.2.0"
+version = "0.2.1"
 description = "Browse x.com in a terminal split, and draft posts in $EDITOR to send yourself."
 min_herdr_version = "0.8.0"
 platforms = ["linux", "macos"]
