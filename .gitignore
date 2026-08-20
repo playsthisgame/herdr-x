@@ -34,3 +34,8 @@ secrets.*
 # Drafts
 post.md
 xpost.*/
+
+# Source screen recordings. The committed assets/demo.gif and assets/demo.mp4 are the
+# encoded versions; a plugin install is a git clone, so raw captures stay local.
+assets/*.mov
+assets/*.MOV

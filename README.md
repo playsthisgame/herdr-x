@@ -13,6 +13,12 @@ automation and no API call: reading is a browser rendered in your terminal, and 
 builds x.com's public `https://x.com/intent/post?text=…` intent URL. That keeps it
 inside X's terms of service and out of reach of DOM changes.
 
+## See it in action
+
+![herdr-x: browsing x.com in a terminal split and composing a post](https://raw.githubusercontent.com/playsthisgame/herdr-x/main/assets/demo.gif)
+
+<sub>[Full-quality MP4](https://raw.githubusercontent.com/playsthisgame/herdr-x/main/assets/demo.mp4)</sub>
+
 ## Requirements
 
 - [herdr](https://herdr.dev) 0.8.0 or newer — `brew install herdr`
